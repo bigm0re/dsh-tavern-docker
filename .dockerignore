@@ -1,11 +1,15 @@
-# 本仓库是上游 dsh-tavern 的 fork，镜像只需要 docker/ 下这几个文件。
-# 用白名单把 build context 压到最小（上游源码/文档/测试集不进上下文）。
-*
-!docker
-!docker/Dockerfile
-!docker/entrypoint.sh
-!docker/nginx.conf
-!docker/proxy-common.conf
-!docker/ensure-plugins.mjs
-!docker/plugins
-!docker/plugins/**
+﻿.git
+.github
+node_modules
+android
+bin
+config
+docs
+examples
+patches
+presets
+scripts
+tavern-plugin
+tests
+testsets
+website

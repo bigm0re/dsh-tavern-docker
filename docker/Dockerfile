@@ -1,9 +1,10 @@
 # syntax=docker/dockerfile:1
 #
-# dsh-tavern 容器镜像（纯打包仓库，不含上游源码）
+# dsh-tavern 容器镜像
 #   · 上游程序：https://github.com/flizzywine/dsh-tavern
-#   · 镜像里只需要 Node + pnpm + nginx + 官方 bootstrap 安装器
-#   · Tavern 本体在容器首次启动时由安装器落到 /data 卷，因此升级镜像不会动数据
+#   · 运行期数据（apps/runtime/profiles/profile-data/logs）落在 /data 卷，
+#     因此镜像只需 Node + pnpm + nginx + 官方 bootstrap 安装器 + 内置鉴权插件。
+#   · 升级镜像不会动 /data 里的数据。
 #
 FROM node:24-bookworm
 
@@ -35,16 +36,16 @@ RUN mkdir -p /usr/local/lib/dsh-tavern \
  && sh -n /usr/local/lib/dsh-tavern/install.sh
 
 # 反代配置：容器内 nginx 监听 3081，转发到只绑定 127.0.0.1 的核心应用
-COPY --chmod=644 nginx.conf /etc/nginx/nginx.conf
-COPY --chmod=644 proxy-common.conf /etc/nginx/proxy-common.conf
+COPY --chmod=644 docker/nginx.conf /etc/nginx/nginx.conf
+COPY --chmod=644 docker/proxy-common.conf /etc/nginx/proxy-common.conf
 
 # 容器入口：启动 nginx -> 首次安装 -> 登记内置插件 -> 看护/自愈
-COPY --chmod=755 entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
-# 容器自带的鉴权插件（vendored 自 npm dsh-webui-auth，来源见 plugins/dsh-webui-auth/PROVENANCE.md）
+# 容器自带的鉴权插件（vendored 自 npm dsh-webui-auth，来源见 docker/plugins/dsh-webui-auth/PROVENANCE.md）
 # 以 link: 方式登记进 profile：镜像升级即插件升级，不会产生 lockfile integrity 漂移
-COPY --chmod=644 plugins/dsh-webui-auth /usr/local/lib/dsh-tavern/plugins/dsh-webui-auth
-COPY --chmod=755 ensure-plugins.mjs /usr/local/lib/dsh-tavern/ensure-plugins.mjs
+COPY --chmod=644 docker/plugins/dsh-webui-auth /usr/local/lib/dsh-tavern/plugins/dsh-webui-auth
+COPY --chmod=755 docker/ensure-plugins.mjs /usr/local/lib/dsh-tavern/ensure-plugins.mjs
 
 # DSH_ROOT 统一放在数据卷 /data 上，程序与用户数据一起持久化
 ENV DSH_TAVERN_HOST=cli \
