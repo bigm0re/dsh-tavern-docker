@@ -1,0 +1,37 @@
+# dsh-tavern 容器编排示例
+#
+#   cp docker/compose.example.yml docker-compose.yml
+#   docker compose -f docker-compose.yml up -d
+#
+# 首次启动会从上游下载 Tavern 发布包到 /data（数分钟），日志：
+#   docker logs -f dsh-tavern
+#
+services:
+  dsh-tavern:
+    image: ghcr.io/bigm0re/dsh-tavern-docker:latest
+    container_name: dsh-tavern
+    restart: unless-stopped
+    environment:
+      # 程序、运行时与用户数据统一落在 /data 卷
+      DSH_TAVERN_CLI_HOME: /data
+      DSH_HOME: /data
+      # 核心应用只在此端口上绑定 127.0.0.1（容器内），由 nginx 转出 3081
+      DSH_TAVERN_PORT: "3080"
+      DSH_TAVERN_HOST: cli
+      # 首次安装/更新的启动等待上限（秒）
+      DSH_TAVERN_START_TIMEOUT: "1800"
+      TZ: Asia/Shanghai
+    ports:
+      # 只暴露 nginx 的 3081；核心 3080 不出容器
+      - "3081:3081"
+    volumes:
+      # 必须持久化：apps / runtime / profiles / profile-data / logs 全在这里
+      - ./data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
+    # 可选：让 watchtower 自动跟进镜像更新（会重启容器；数据在 /data 卷里安全）
+    # labels:
+    #   com.centurylinklabs.watchtower.enable: "true"
