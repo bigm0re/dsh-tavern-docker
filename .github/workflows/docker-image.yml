@@ -1,6 +1,6 @@
 name: docker-image
 
-# 镜像由「上游源码 + 本仓库的容器化文件」组成。
+# 镜像由「上游 bootstrap 安装器 + 本仓库容器化文件」组成。
 # 上游一有新提交，本工作流就会产出新镜像：
 #   · schedule   ：每天检查上游 main，未发布过该 commit 才构建
 #   · push(main) ：本仓库自己的容器化文件变更立即重建
@@ -41,17 +41,27 @@ jobs:
 
       - name: 解析上游版本与 commit
         id: up
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_REF: ${{ inputs.upstream_ref }}
         run: |
           set -eu
-          REF="${{ inputs.upstream_ref }}"
-          if [ -z "$REF" ]; then
-            REF=$(curl -fsSL "https://api.github.com/repos/${UPSTREAM}/commits/main" \
-              | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>process.stdout.write(JSON.parse(d).sha))')
+          AUTH_HEADER=()
+          if [ -n "${GH_TOKEN:-}" ]; then
+            AUTH_HEADER=(-H "Authorization: Bearer ${GH_TOKEN}")
           fi
-          SHA=$(curl -fsSL "https://api.github.com/repos/${UPSTREAM}/commits/${REF}" \
-            | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>process.stdout.write(JSON.parse(d).sha))')
-          VERSION=$(curl -fsSL "https://raw.githubusercontent.com/${UPSTREAM}/${SHA}/package.json" \
-            | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>process.stdout.write(String(JSON.parse(d).version)))')
+          REF="${INPUT_REF:-}"
+          if [ -z "$REF" ]; then
+            REF=$(curl -fsSL "${AUTH_HEADER[@]}" -H "User-Agent: build-action" \
+              "https://api.github.com/repos/${UPSTREAM}/commits/main" \
+              | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const j=JSON.parse(d);process.stdout.write(j.sha);})')
+          fi
+          SHA=$(curl -fsSL "${AUTH_HEADER[@]}" -H "User-Agent: build-action" \
+            "https://api.github.com/repos/${UPSTREAM}/commits/${REF}" \
+            | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const j=JSON.parse(d);process.stdout.write(j.sha);})')
+          VERSION=$(curl -fsSL "${AUTH_HEADER[@]}" -H "User-Agent: build-action" \
+            "https://raw.githubusercontent.com/${UPSTREAM}/${SHA}/package.json" \
+            | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const j=JSON.parse(d);process.stdout.write(String(j.version));})')
           SHORT=$(echo "$SHA" | cut -c1-12)
           echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
           echo "short=${SHORT}" >> "$GITHUB_OUTPUT"
